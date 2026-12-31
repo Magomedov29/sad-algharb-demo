@@ -109,6 +109,7 @@
     }
 
     function tick(time) {
+      if (signal.aborted) { running = sunset = false; return; }
       const room = hero.offsetHeight - stage.offsetHeight;
       const goal = clamp(scrollY / room, 0, 1);
       const dt = clamp(time - last, 0, 64);
@@ -127,7 +128,7 @@
       stage.classList.toggle('moving', t > 0.1);
       stage.classList.toggle('dusk', t > 0.8);
 
-      running = now !== goal && !signal.aborted;
+      running = now !== goal;
       sunset = running && t < 1;
       if (running) requestAnimationFrame(tick);
     }
