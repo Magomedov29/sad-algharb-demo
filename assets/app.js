@@ -1,0 +1,271 @@
+(() => {
+  const FRAMES = 28;
+  const root = document.documentElement;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const tallView = matchMedia('(max-aspect-ratio: 1/1)');
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+  /* Первый экран: от заката до вечера, кадры листаются прокруткой */
+  function film(signal) {
+    const hero = document.querySelector('.hero');
+    const stage = hero.querySelector('.stage');
+    const canvas = hero.querySelector('.film');
+    const poster = hero.querySelector('.poster');
+    const pen = canvas.getContext('2d');
+    if (calm.matches || !pen) return;
+    root.classList.add('film-on');
+
+    const sets = { w: [], t: [] };
+    let set, shown = -1, now = 0, running = false;
+
+    const src = (kind, i) =>
+      window.FILM ? window.FILM[kind][i] : `${canvas.dataset.frames}/${kind}/${String(i).padStart(2, '0')}.webp`;
+
+    // Сначала редкие кадры, затем промежуточные: прокрутка работает сразу
+    const order = [...new Set([9, 3, 1].flatMap((step) =>
+      Array.from({ length: FRAMES }, (_, i) => i).filter((i) => i % step === 0 || i === FRAMES - 1)))];
+
+    async function load(kind) {
+      const frames = sets[kind];
+      if (frames.started) return;
+      frames.started = true;
+      const queue = [...order];
+      const worker = async () => {
+        while (queue.length && !signal.aborted) {
+          const i = queue.shift();
+          const img = new Image();
+          img.src = src(kind, i);
+          try { await img.decode(); } catch { continue; }
+          frames[i] = img;
+          shown = -1;
+          wake();
+        }
+      };
+      await Promise.all([worker(), worker(), worker(), worker()]);
+    }
+
+    const nearest = (frames, i) => {
+      for (let d = 0; d < FRAMES; d++) {
+        if (frames[i - d]) return i - d;
+        if (frames[i + d]) return i + d;
+      }
+      return -1;
+    };
+
+    // На широком экране дом стоит слева, справа остаётся небо для заголовка
+    function place(w, h, fw, fh) {
+      const s = Math.max(w / fw, h / fh);
+      const slack = w - fw * s;
+      return { x: slack * (tallView.matches ? 0.5 : 0.06), y: (h - fh * s) * (tallView.matches ? 0.3 : 0.7), w: fw * s, h: fh * s };
+    }
+
+    function resize() {
+      const ratio = Math.min(devicePixelRatio || 1, 2);
+      canvas.width = Math.round(stage.clientWidth * ratio);
+      canvas.height = Math.round(stage.clientHeight * ratio);
+      if (poster.naturalWidth) {
+        const p = place(stage.clientWidth, stage.clientHeight, poster.naturalWidth, poster.naturalHeight);
+        poster.style.objectPosition = `${p.x}px ${p.y}px`;
+      }
+      set = tallView.matches ? 't' : 'w';
+      shown = -1;
+      load(set);
+      wake();
+    }
+
+    function tick() {
+      const room = hero.offsetHeight - stage.offsetHeight;
+      const goal = clamp(scrollY / room, 0, 1);
+      now += (goal - now) * 0.16;
+      if (Math.abs(goal - now) < 0.0004) now = goal;
+
+      // Последние 8% прокрутки держат готовый дом на экране
+      const t = clamp(now / 0.92, 0, 1);
+      const want = Math.round(t * (FRAMES - 1));
+      const i = nearest(sets[set], want);
+      if (i >= 0 && i !== shown) {
+        const img = sets[set][i];
+        const p = place(canvas.width, canvas.height, img.naturalWidth, img.naturalHeight);
+        pen.drawImage(img, p.x, p.y, p.w, p.h);
+        shown = i;
+      }
+      // Пока страница не сдвинута, виден чёткий постер
+      canvas.classList.toggle('ready', shown >= 0 && want > 0);
+      stage.classList.toggle('moving', t > 0.1);
+      stage.classList.toggle('dusk', t > 0.8);
+
+      running = now !== goal && !signal.aborted;
+      if (running) requestAnimationFrame(tick);
+    }
+    function wake() {
+      if (!running) { running = true; requestAnimationFrame(tick); }
+    }
+
+    addEventListener('scroll', wake, { passive: true, signal });
+    addEventListener('resize', resize, { signal });
+    poster.addEventListener('load', resize, { signal });
+    resize();
+  }
+
+  /* Кашида в слове «صُدار» вытягивается, когда слово появляется */
+  function kashida(signal) {
+    const line = document.querySelector('.word i');
+    if (calm.matches || !line.animate) return;
+    const watch = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return;
+      watch.disconnect();
+      const word = line.parentElement;
+      const full = line.offsetWidth;
+      const tail = word.lastElementChild;
+      const ease = { duration: 1500, easing: 'cubic-bezier(.2,.7,.1,1)' };
+      line.animate([{ transform: 'scaleX(0)' }, { transform: 'none' }], ease);
+      tail.animate([{ transform: `translateX(${full}px)` }, { transform: 'none' }], ease);
+    }, { threshold: 0.35 });
+    watch.observe(line.parentElement);
+    signal.addEventListener('abort', () => watch.disconnect());
+  }
+
+  /* Выбор квартиры: панель рядом с 3D-домом. Сама сцена лежит в picker.js и грузится только на подходе к разделу */
+  function units(signal) {
+    const root = document.getElementById('units');
+    const stage = root.querySelector('.house');
+    const card = root.querySelector('.card');
+    const t = JSON.parse(root.dataset.words);
+    const plain = card.innerHTML;
+    const comma = document.documentElement.dir === 'rtl' ? '،' : ',';
+    const side = (id) => t.sides[id.endsWith('m') ? 1 : 0];
+    const flat = (floor, id, extra = '') => {
+      const u = t.kinds[id[0]];
+      return `<li><button type="button" data-floor="${floor}" data-flat="${id}"><span>${u.name}${extra}</span><b>${u.area} ${t.unit}</b></button></li>`;
+    };
+
+    // Вид изнутри: миниатюра в углу сцены, по нажатию раскрывается на всю сцену
+    const inside = root.querySelector('.inside');
+    const picture = inside.querySelector('img');
+    const caption = inside.querySelector('span');
+    const expand = (open) => {
+      inside.classList.toggle('open', open);
+      caption.textContent = open ? t.close : t.inside;
+    };
+    inside.addEventListener('click', () => expand(!inside.classList.contains('open')), { signal });
+
+    function draw({ floor, flat: id, failed }) {
+      const typing = card.contains(document.activeElement);
+      expand(false);
+      inside.hidden = !id;
+      if (id) picture.src = window.IMAGES?.[`inside-${id[0]}`] ?? `${inside.dataset.images}/inside-${id[0]}.webp`;
+      root.querySelectorAll('.lift [data-floor]').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.floor === floor)));
+      if (floor === null) {
+        card.innerHTML = `<p>${failed ? t.retry : t.text}</p><ul class="flats">${flat(1, 'C')}${flat(1, 'A')}${flat(4, 'E')}</ul>`;
+      } else if (!id) {
+        const ids = floor === 4 ? ['E', 'Em'] : ['A', 'Am', 'C', 'Cm'];
+        card.innerHTML = `<h3>${t.floors[floor]}</h3><p>${t.pick}</p><ul class="flats">${ids.map((x) => flat(floor, x, `<small>${t.kinds[x[0]].where}${comma} ${side(x)}</small>`)).join('')}</ul>
+          <button type="button" class="back" data-whole>${t.whole}</button>`;
+      } else {
+        const u = t.kinds[id[0]];
+
+        card.innerHTML = `<h3>${u.name}</h3><p class="area"><b>${u.area}</b> ${t.unit}</p><p>${t.floors[floor]}${comma} ${u.where}${comma} ${side(id)}</p>
+          <ul class="has">${u.has.map((x) => `<li>${x}</li>`).join('')}</ul>
+          <a class="button" href="#visit" data-unit="${u.id}" data-place="${t.floors[floor]}${comma} ${u.where}${comma} ${side(id)}">${t.ask}</a>
+          <button type="button" class="back" data-floor="${floor}">${t.back}</button>`;
+      }
+      // Содержимое карточки заменено: фокус клавиатуры переносим на её заголовок
+      const title = card.querySelector('h3, p');
+      title.tabIndex = -1;
+      if (typing) title.focus({ preventScroll: true });
+    }
+
+    async function load() {
+      if (!window.startPicker) {
+        await new Promise((ok, fail) => {
+          const script = document.createElement('script');
+          script.src = stage.querySelector('canvas').dataset.model.replace(/model$/, 'picker.js');
+          script.onload = ok;
+          script.onerror = fail;
+          document.head.append(script);
+        });
+      }
+      const house = await window.startPicker(root, signal);
+      if (!house) return;
+      house.onChange(draw);
+      draw(house.state);
+      root.addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-floor], [data-whole]');
+        if (!b || b.closest('.tags')) return;
+        const floor = 'whole' in b.dataset ? null : +b.dataset.floor;
+        const again = b.closest('.lift') && floor === house.state.floor && !house.state.flat;
+        house.go({ floor: again ? null : floor, flat: b.dataset.flat });
+        if (innerWidth <= 800 && b.closest('.card')) stage.scrollIntoView({ block: 'start' });
+      }, { signal });
+    }
+
+    const watch = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return;
+      watch.disconnect();
+      load().catch((error) => {
+        console.error(error);
+        card.innerHTML = plain;
+        root.classList.add('flat-only');
+        root.querySelector('.wait').textContent = t.failed;
+      });
+    }, { rootMargin: '900px' });
+    watch.observe(root);
+    signal.addEventListener('abort', () => watch.disconnect());
+  }
+
+  /* Форма собирает сообщение для WhatsApp, ничего не сохраняя и не отправляя сама */
+  function visit(signal) {
+    const form = document.getElementById('visit-form');
+    const text = JSON.parse(form.dataset.message);
+    const out = document.getElementById('visit-message');
+    const send = document.getElementById('visit-send');
+    let place = ''; // этаж и сторона, если квартиру выбрали в 3D-доме
+
+    function compose() {
+      const name = form.elements.name.value.trim();
+      const unit = form.querySelector('[name=unit]:checked');
+      const time = form.querySelector('[name=time]:checked');
+      const message = [
+        text.hello,
+        name && text.name.replace('{name}', () => name),
+        text.ask,
+        unit.dataset.id !== 'any' && text.unit.replace('{unit}', [unit.value, place].filter(Boolean).join(document.documentElement.dir === 'rtl' ? '، ' : ', ')),
+        text.time.replace('{time}', time.value),
+      ].filter(Boolean).join(' ');
+      out.textContent = message;
+      send.href = `https://wa.me/${form.dataset.whatsapp}?text=${encodeURIComponent(message)}`;
+    }
+
+    form.addEventListener('input', compose, { signal });
+    form.addEventListener('submit', (e) => { e.preventDefault(); send.click(); }, { signal });
+    form.querySelectorAll('[name=unit]').forEach((el) => el.addEventListener('change', () => { place = ''; compose(); }, { signal }));
+    document.addEventListener('click', (e) => {
+      const link = e.target.closest?.('[data-unit]');
+      if (!link) return;
+      document.getElementById(`unit-${link.dataset.unit}`).checked = true;
+      place = link.dataset.place ?? '';
+      compose();
+    }, { signal });
+    compose();
+  }
+
+  /* Кнопка записи не мешает первому экрану и самой форме */
+  function float(signal) {
+    const button = document.querySelector('.float');
+    const seen = new Set();
+    const watch = new IntersectionObserver((entries) => {
+      entries.forEach((e) => (e.isIntersecting ? seen.add(e.target) : seen.delete(e.target)));
+      button.classList.toggle('off', seen.size > 0);
+    });
+    document.querySelectorAll('.hero, .units, .visit, footer').forEach((el) => watch.observe(el));
+    signal.addEventListener('abort', () => watch.disconnect());
+  }
+
+  let stop;
+  window.startSite = () => {
+    stop?.abort();
+    stop = new AbortController();
+    [film, units, kashida, visit, float].forEach((part) => part(stop.signal));
+  };
+  window.startSite();
+})();

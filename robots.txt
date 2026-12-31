@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://magomedov29.github.io/sad-algharb-demo/sitemap.xml
