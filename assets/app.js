@@ -1,9 +1,16 @@
 (() => {
   const FRAMES = 28;
+  const SIZE = { w: [1600, 728], t: [720, 1280] };
   const root = document.documentElement;
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const tallView = matchMedia('(max-aspect-ratio: 1/1)');
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+  // Пока идёт закат, тяжёлую работу не начинаем, иначе он дёргается
+  let sunset = false;
+  const afterSunset = async () => {
+    for (let calmFor = 0; calmFor < 3; calmFor = sunset ? 0 : calmFor + 1) await new Promise((ok) => setTimeout(ok, 80));
+  };
 
   /* Первый экран: от заката до вечера, кадры листаются прокруткой */
   function film(signal) {
@@ -16,7 +23,7 @@
     root.classList.add('film-on');
 
     const sets = { w: [], t: [] };
-    let set, shown = -1, now = 0, running = false;
+    let set, shown = -1, now = 0, last = 0, running = false;
 
     const src = (kind, i) =>
       window.FILM ? window.FILM[kind][i] : `${canvas.dataset.frames}/${kind}/${String(i).padStart(2, '0')}.webp`;
@@ -35,8 +42,11 @@
           const i = queue.shift();
           const img = new Image();
           img.src = src(kind, i);
-          try { await img.decode(); } catch { continue; }
-          frames[i] = img;
+          try {
+            await img.decode();
+            // Готовые растры не распаковываются заново во время прокрутки
+            frames[i] = self.createImageBitmap && !(navigator.deviceMemory <= 3) ? await createImageBitmap(img) : img;
+          } catch { continue; }
           shown = -1;
           wake();
         }
@@ -44,13 +54,16 @@
       await Promise.all([worker(), worker(), worker(), worker()]);
     }
 
-    const nearest = (frames, i) => {
-      for (let d = 0; d < FRAMES; d++) {
-        if (frames[i - d]) return i - d;
-        if (frames[i + d]) return i + d;
-      }
-      return -1;
-    };
+    // Два загруженных кадра вокруг нужного места и доля второго
+    function around(frames, pos) {
+      let a = Math.floor(pos), b = Math.ceil(pos);
+      while (a >= 0 && !frames[a]) a--;
+      while (b < FRAMES && !frames[b]) b++;
+      if (a < 0 && b >= FRAMES) return null;
+      if (a < 0) a = b;
+      if (b >= FRAMES) b = a;
+      return { a: frames[a], b: frames[b], mix: a === b ? 0 : (pos - a) / (b - a) };
+    }
 
     // На широком экране дом стоит слева, справа остаётся небо для заголовка
     function place(w, h, fw, fh) {
@@ -60,45 +73,69 @@
     }
 
     function resize() {
-      const ratio = Math.min(devicePixelRatio || 1, 2);
-      canvas.width = Math.round(stage.clientWidth * ratio);
-      canvas.height = Math.round(stage.clientHeight * ratio);
+      const kind = tallView.matches ? 't' : 'w';
+      const w = stage.clientWidth, h = stage.clientHeight;
       if (poster.naturalWidth) {
-        const p = place(stage.clientWidth, stage.clientHeight, poster.naturalWidth, poster.naturalHeight);
+        const p = place(w, h, poster.naturalWidth, poster.naturalHeight);
         poster.style.objectPosition = `${p.x}px ${p.y}px`;
       }
-      set = tallView.matches ? 't' : 'w';
+      // Холст не крупнее самих кадров: чётче не станет, а рисовать дольше
+      const [fw, fh] = SIZE[kind];
+      const ratio = Math.min(devicePixelRatio || 1, Math.max(1, 1 / Math.max(w / fw, h / fh)));
+      const cw = Math.round(w * ratio), ch = Math.round(h * ratio);
+      // Адресная строка телефона тоже вызывает resize, холст при этом не сбрасываем
+      if (kind === set && cw === canvas.width && ch === canvas.height) return;
+      canvas.width = cw;
+      canvas.height = ch;
+      set = kind;
+      const pos = shown;
       shown = -1;
+      if (pos >= 0) draw(pos);
       load(set);
       wake();
     }
 
-    function tick() {
+    function draw(pos) {
+      const pair = around(sets[set], pos);
+      if (!pair) return;
+      const paint = (img, alpha) => {
+        const p = place(canvas.width, canvas.height, img.width, img.height);
+        pen.globalAlpha = alpha;
+        pen.drawImage(img, p.x, p.y, p.w, p.h);
+      };
+      paint(pair.a, 1);
+      if (pair.mix > 0) paint(pair.b, pair.mix);
+      shown = pos;
+    }
+
+    function tick(time) {
       const room = hero.offsetHeight - stage.offsetHeight;
       const goal = clamp(scrollY / room, 0, 1);
-      now += (goal - now) * 0.16;
-      if (Math.abs(goal - now) < 0.0004) now = goal;
+      const dt = clamp(time - last, 0, 64);
+      last = time;
+      now += (goal - now) * (1 - Math.exp(-dt / 150));
+      if (Math.abs(goal - now) < 0.0003) now = goal;
 
       // Последние 8% прокрутки держат готовый дом на экране
       const t = clamp(now / 0.92, 0, 1);
-      const want = Math.round(t * (FRAMES - 1));
-      const i = nearest(sets[set], want);
-      if (i >= 0 && i !== shown) {
-        const img = sets[set][i];
-        const p = place(canvas.width, canvas.height, img.naturalWidth, img.naturalHeight);
-        pen.drawImage(img, p.x, p.y, p.w, p.h);
-        shown = i;
-      }
-      // Пока страница не сдвинута, виден чёткий постер
-      canvas.classList.toggle('ready', shown >= 0 && want > 0);
+      const pos = t * (FRAMES - 1);
+      if (pos !== shown) draw(pos);
+      // Чёткий постер перетекает в первый кадр, затемнение уходит вместе с прокруткой
+      canvas.style.opacity = shown < 0 ? 0 : clamp(pos, 0, 1);
+      const s = clamp(t / 0.3, 0, 1);
+      stage.style.setProperty('--shade', (1 - 0.65 * s * s * (3 - 2 * s)).toFixed(3));
       stage.classList.toggle('moving', t > 0.1);
       stage.classList.toggle('dusk', t > 0.8);
 
       running = now !== goal && !signal.aborted;
+      sunset = running && t < 1;
       if (running) requestAnimationFrame(tick);
     }
     function wake() {
-      if (!running) { running = true; requestAnimationFrame(tick); }
+      if (running) return;
+      running = true;
+      last = performance.now();
+      requestAnimationFrame(tick);
     }
 
     addEventListener('scroll', wake, { passive: true, signal });
@@ -176,10 +213,16 @@
     }
 
     async function load() {
+      const model = stage.querySelector('canvas').dataset.model;
+      const code = model.replace(/model$/, 'picker.js');
+      // Файлы скачиваем заранее, а сцену собираем, когда закат уже позади
+      if (!window.startPicker) for (const url of [code, `${model}/ext.json`, `${model}/ext.bin`]) fetch(url).then((r) => r.blob()).catch(() => {});
+      await afterSunset();
+      if (signal.aborted) return;
       if (!window.startPicker) {
         await new Promise((ok, fail) => {
           const script = document.createElement('script');
-          script.src = stage.querySelector('canvas').dataset.model.replace(/model$/, 'picker.js');
+          script.src = code;
           script.onload = ok;
           script.onerror = fail;
           document.head.append(script);
