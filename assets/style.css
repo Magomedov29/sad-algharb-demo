@@ -27,8 +27,6 @@ svg{display:block;fill:currentColor}
 .skip:focus{top:12px}
 .button{border:0;font:400 16px/1.4 Alexandria,sans-serif;cursor:pointer;display:inline-flex;align-items:center;min-height:52px;padding:0 30px;background:var(--navy);color:var(--cream);text-decoration:none;font-weight:400;transition:background .25s}
 .button:hover{background:#0f2026}
-.button.light{background:var(--cream);color:var(--navy)}
-.button.light:hover{background:#fff}
 
 /* Первый экран: закат, затем вечер */
 .hero{color:var(--cream)}
@@ -41,14 +39,19 @@ svg{display:block;fill:currentColor}
 .bar{position:absolute;inset:0 0 auto;display:flex;align-items:center;gap:clamp(18px,2.6vw,44px);padding:clamp(18px,2.4vw,34px) var(--gap)}
 .lockup{width:clamp(128px,10.8vw,168px);height:auto}
 .bar .brand{margin-inline-end:auto}
-.bar nav{display:flex;gap:clamp(18px,2.6vw,44px)}
+.bar nav{display:flex;gap:clamp(2px,.8vw,14px)}
 .bar a{text-decoration:none;font-size:15px;font-weight:400;padding-block:10px}
-.bar a:hover:not(.brand){text-decoration:underline}
+.bar a:not(.brand){padding:8px 14px;color:#f8f4ede6;transition:background .25s,color .25s}
+.bar .lang{display:flex;align-items:center;gap:7px;margin-inline-end:-14px;letter-spacing:.03em}
+.icon{width:20px;height:20px;flex:none}
+.globe{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.5}
 .intro{position:absolute;right:var(--gap);top:40%;transform:translateY(-50%);width:36vw;transition:opacity .45s,visibility .45s}
 h1{font-family:var(--title);font-weight:400;font-size:clamp(38px,3.9vw,72px);line-height:1.35}
 [lang=en] h1{font-size:clamp(32px,3.3vw,62px)}
 h1 span{display:block;white-space:nowrap}
 .intro p{margin:clamp(12px,1.2vw,20px) 0 clamp(24px,2.4vw,38px);max-width:26em;font-size:clamp(16px,1.15vw,19px)}
+.button.whatsapp{gap:10px;background:#25d366;color:#0c2a1a}
+.button.whatsapp:hover{background:#3be07a}
 .hero .button{background:var(--cream);color:var(--ink)}
 .hero .button:hover{background:#fff}
 .evening{position:absolute;right:var(--gap);width:36vw;top:40%;transform:translateY(-50%);font-size:clamp(16px,1.15vw,19px);opacity:0;visibility:hidden;transition:opacity .6s,visibility .6s}
@@ -94,7 +97,7 @@ h1 span{display:block;white-space:nowrap}
 .flats{width:100%;margin-top:8px;border-top:1px solid var(--line)}
 .flats li{border-bottom:1px solid var(--line)}
 .flats :is(a,button){display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;min-height:64px;padding:8px 0;border:0;background:none;color:inherit;font:400 16px/1.45 Alexandria,sans-serif;text-align:start;text-decoration:none;cursor:pointer}
-.flats :is(a,button):hover span{text-decoration:underline;text-underline-offset:.3em;text-decoration-thickness:1px}
+.flats :is(a,button){transition:background .25s,box-shadow .25s}
 .flats b{font-weight:500;font-size:17px;white-space:nowrap}
 .flats small{display:block;font-size:14px}
 .area{font-size:19px;line-height:1.1}
@@ -163,11 +166,18 @@ output{display:block;font-size:17px}
 footer{background:var(--night);color:var(--cream);padding:44px var(--gap) 110px;display:flex;flex-wrap:wrap;align-items:end;gap:26px clamp(30px,5vw,90px);font-size:15px;border-top:1px solid #f8f4ed22}
 footer ul{display:flex;flex-wrap:wrap;gap:4px 24px;margin-inline-start:auto}
 footer ul a{display:inline-block;padding-block:10px;text-decoration:none}
-footer ul a:hover{text-decoration:underline}
+footer ul a{opacity:.85;transition:opacity .25s,color .25s}
 
 .float{position:fixed;inset-inline-end:clamp(16px,2.4vw,36px);bottom:clamp(16px,2.4vw,32px);z-index:5;display:flex;align-items:center;gap:12px;min-height:52px;padding:0 20px 0 20px;background:var(--navy);color:var(--cream);box-shadow:0 0 0 1px #f8f4ed33;text-decoration:none;font-weight:400;transition:opacity .3s,visibility .3s}
 .float .mark{width:22px;height:auto}
 .float.off{opacity:0;visibility:hidden}
+
+/* Наведение: мягкая подсветка вместо подчёркивания */
+@media (hover:hover){
+  .bar a:hover:not(.brand){background:#f8f4ed2e;color:#fff}
+  .flats :is(a,button):hover{background:var(--cream);box-shadow:-14px 0 var(--cream),14px 0 var(--cream)}
+  footer ul a:hover{opacity:1;color:var(--gold)}
+}
 
 @media (max-aspect-ratio:1/1),(max-width:800px){
   .poster{object-position:50% 30%}
