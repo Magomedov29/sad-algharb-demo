@@ -195,18 +195,18 @@
       el.classList.add('in');
       const play = (node, from, to, duration, easing = soft) => node.animate([from, to], { duration, delay, easing, fill: 'backwards' });
       const kind = el.dataset.in;
-      if (kind === 'photo') return play(el, { opacity: 0, transform: `scale(${SCALE})`, clipPath: CUT }, { opacity: 1, transform: 'none', clipPath: 'inset(0%)' }, 1400);
-      if (kind !== 'word') return play(el, { opacity: 0, transform: 'translateY(30px)' }, { opacity: 1, transform: 'none' }, el.closest('.intro') ? 1200 : 1000);
+      if (kind === 'photo') return play(el, { opacity: 0, transform: `scale(${SCALE})`, clipPath: CUT }, { opacity: 1, transform: 'none', clipPath: 'inset(0%)' }, 1900);
+      if (kind !== 'word') return play(el, { opacity: 0, transform: 'translateY(30px)' }, { opacity: 1, transform: 'none' }, el.closest('.intro') ? 1600 : 1400);
       const line = el.querySelector('i');
-      play(el, { opacity: 0 }, { opacity: 1 }, 700);
-      play(line, { transform: 'scaleX(0)' }, { transform: 'none' }, 1600, stretch);
-      play(line.parentElement.lastElementChild, { transform: `translateX(${line.offsetWidth}px)` }, { transform: 'none' }, 1600, stretch);
+      play(el, { opacity: 0 }, { opacity: 1 }, 1000);
+      play(line, { transform: 'scaleX(0)' }, { transform: 'none' }, 2100, stretch);
+      play(line.parentElement.lastElementChild, { transform: `translateX(${line.offsetWidth}px)` }, { transform: 'none' }, 2100, stretch);
     }
     // Появившиеся вместе выходят друг за другом
     const watch = (options) => new IntersectionObserver((entries, self) => {
       entries.filter((e) => e.isIntersecting).forEach((e, i) => {
         self.unobserve(e.target);
-        show(e.target, Math.min(i * (e.target.closest('.intro') ? 250 : 150), 900));
+        show(e.target, Math.min(i * (e.target.closest('.intro') ? 300 : 180), 1080));
       });
     }, options);
     const inside = watch({ rootMargin: '0px 0px -4% 0px', threshold: 0.1 });
