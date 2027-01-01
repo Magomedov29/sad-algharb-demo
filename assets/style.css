@@ -52,6 +52,7 @@ h1 span{display:block;white-space:nowrap}
 .intro p{margin:clamp(12px,1.2vw,20px) 0 clamp(24px,2.4vw,38px);max-width:26em;font-size:clamp(16px,1.15vw,19px)}
 .button.whatsapp{gap:10px;background:#25d366;color:#0c2a1a}
 .button.whatsapp:hover{background:#3be07a}
+.button.whatsapp .icon{color:#fff;width:24px;height:24px}
 .hero .button{background:var(--cream);color:var(--ink)}
 .hero .button:hover{background:#fff}
 .evening{position:absolute;right:var(--gap);width:36vw;top:40%;transform:translateY(-50%);font-size:clamp(16px,1.15vw,19px);opacity:0;visibility:hidden;transition:opacity .6s,visibility .6s}

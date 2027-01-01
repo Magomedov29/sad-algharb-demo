@@ -214,10 +214,11 @@
     }
 
     async function load() {
-      const model = stage.querySelector('canvas').dataset.model;
-      const code = model.replace(/model$/, 'picker.js');
+      const { model, v } = stage.querySelector('canvas').dataset;
+      const tail = v ? `?v=${v}` : '';
+      const code = model.replace(/model$/, 'picker.js') + tail;
       // Файлы скачиваем заранее, а сцену собираем, когда закат уже позади
-      if (!window.startPicker) for (const url of [code, `${model}/ext.json`, `${model}/ext.bin`]) fetch(url).then((r) => r.blob()).catch(() => {});
+      if (!window.startPicker) for (const url of [code, `${model}/ext.json${tail}`, `${model}/ext.bin${tail}`]) fetch(url).then((r) => r.blob()).catch(() => {});
       await afterSunset();
       if (signal.aborted) return;
       if (!window.startPicker) {
