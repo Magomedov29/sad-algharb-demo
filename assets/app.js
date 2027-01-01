@@ -182,22 +182,37 @@
     resize();
   }
 
-  /* Кашида в слове «صُدار» вытягивается, когда слово появляется */
-  function kashida(signal) {
-    const line = document.querySelector('.word i');
-    if (calm.matches || !line.animate) return;
-    const watch = new IntersectionObserver(([e]) => {
-      if (!e.isIntersecting) return;
-      watch.disconnect();
-      const word = line.parentElement;
-      const full = line.offsetWidth;
-      const tail = word.lastElementChild;
-      const ease = { duration: 1500, easing: 'cubic-bezier(.2,.7,.1,1)' };
-      line.animate([{ transform: 'scaleX(0)' }, { transform: 'none' }], ease);
-      tail.animate([{ transform: `translateX(${full}px)` }, { transform: 'none' }], ease);
-    }, { threshold: 0.35 });
-    watch.observe(line.parentElement);
-    signal.addEventListener('abort', () => watch.disconnect());
+  /* Плавное появление при прокрутке: текст поднимается, фото проступает, кашида в слове «صُدار» вытягивается */
+  function reveal(signal) {
+    const items = document.querySelectorAll('[data-in]');
+    if (calm.matches || !root.animate) return root.classList.remove('reveal');
+    if ('revealGuard' in window) clearTimeout(window.revealGuard);
+    else root.classList.add('reveal');
+
+    const ease = 'cubic-bezier(.2,.7,.1,1)';
+    const SCALE = 1.07, CUT = `inset(${(50 - 50 / SCALE).toFixed(3)}%)`; // фото растёт внутри своей рамки
+    function show(el, delay) {
+      el.classList.add('in');
+      const play = (node, from, to, duration) => node.animate([from, to], { duration, delay, easing: ease, fill: 'backwards' });
+      const kind = el.dataset.in;
+      if (kind === 'photo') return play(el, { opacity: 0, transform: `scale(${SCALE})`, clipPath: CUT }, { opacity: 1, transform: 'none', clipPath: 'inset(0%)' }, 1500);
+      if (kind !== 'word') return play(el, { opacity: 0, transform: 'translateY(36px)' }, { opacity: 1, transform: 'none' }, 1000);
+      const line = el.querySelector('i');
+      play(el, { opacity: 0 }, { opacity: 1 }, 700);
+      play(line, { transform: 'scaleX(0)' }, { transform: 'none' }, 1500);
+      play(line.parentElement.lastElementChild, { transform: `translateX(${line.offsetWidth}px)` }, { transform: 'none' }, 1500);
+    }
+    // Появившиеся вместе выходят друг за другом
+    const watch = (options) => new IntersectionObserver((entries, self) => {
+      entries.filter((e) => e.isIntersecting).forEach((e, i) => {
+        self.unobserve(e.target);
+        show(e.target, Math.min(i * 90, 540));
+      });
+    }, options);
+    const inside = watch({ rootMargin: '0px 0px -9% 0px', threshold: 0.12 });
+    const bottom = watch({ threshold: 0 }); // подвал не поднимается выше нижнего края
+    items.forEach((el) => (el.closest('footer') ? bottom : inside).observe(el));
+    signal.addEventListener('abort', () => { inside.disconnect(); bottom.disconnect(); });
   }
 
   /* Выбор квартиры: панель рядом с 3D-домом. Сама сцена лежит в picker.js и грузится только на подходе к разделу */
@@ -347,7 +362,7 @@
   window.startSite = () => {
     stop?.abort();
     stop = new AbortController();
-    [film, units, kashida, visit, float].forEach((part) => part(stop.signal));
+    [film, units, reveal, visit, float].forEach((part) => part(stop.signal));
   };
   window.startSite();
 })();
