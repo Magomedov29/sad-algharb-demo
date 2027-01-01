@@ -7,7 +7,7 @@
   color-scheme:light;
   --sand:#efe5d8; --cream:#f8f4ed; --ink:#1c3037; --deep:#1b3239; --navy:var(--ink); --plaster:var(--sand); --night:var(--deep);
   --gold:#dcbf97; --lamp:#f0b672; --bronze:#6d5238; --line:color-mix(in srgb,currentColor 22%,transparent);
-  --gap:clamp(20px,5vw,84px); --band:clamp(68px,8.4vw,150px);
+  --r:10px; --gap:clamp(20px,5vw,84px); --band:clamp(68px,8.4vw,150px);
   --h2:clamp(32px,3.5vw,60px); --title:Alyamama,"Segoe UI",Tahoma,sans-serif;
 }
 *{box-sizing:border-box;min-width:0}
@@ -21,7 +21,7 @@ h3{font-weight:400;font-size:inherit}
 a{color:inherit;text-underline-offset:.3em;text-decoration-thickness:1px}
 img{display:block;max-width:100%}
 svg{display:block;fill:currentColor}
-:focus-visible{outline:2px solid currentColor;outline-offset:4px;border-radius:2px}
+:focus-visible{outline:2px solid currentColor;outline-offset:4px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .skip{position:absolute;inset-inline-start:var(--gap);top:-60px;z-index:9;background:var(--navy);color:var(--cream);padding:10px 18px}
 .skip:focus{top:12px}
@@ -172,6 +172,13 @@ footer ul a{opacity:.85;transition:opacity .25s,color .25s}
 .float .mark{width:22px;height:auto}
 .float.off{opacity:0;visibility:hidden}
 
+/* Все кнопки слегка скруглены */
+:is(.button,.tag,.inside,.float,.back,.skip),.pill span,.bar a:not(.brand),.flats :is(a,button){border-radius:var(--r)}
+.inside{overflow:hidden}
+.inside.open{border-radius:0}
+.lift{overflow:hidden;border-start-start-radius:var(--r);border-end-start-radius:var(--r)}
+.tags span{border-radius:6px}
+
 /* Наведение: мягкая подсветка вместо подчёркивания */
 @media (hover:hover){
   .bar a:hover:not(.brand){background:#f8f4ed2e;color:#fff}
@@ -199,7 +206,7 @@ footer ul a{opacity:.85;transition:opacity .25s,color .25s}
   .note{margin-block:26px 64px}
   .house{display:grid;grid-template-rows:1fr auto}
   .house canvas,.tags{inset:0 0 56px;height:calc(100% - 56px)}
-  .lift{position:relative;grid-row:2;top:0;transform:none;grid-template-columns:repeat(5,1fr);border-block:1px solid var(--line)}
+  .lift{position:relative;grid-row:2;top:0;transform:none;grid-template-columns:repeat(5,1fr);border-block:1px solid var(--line);border-radius:0}
   .lift button{order:calc(-1*var(--f))}
   .lift button{min-width:0;height:54px;padding:0 4px;font-size:17px;border:0}
   .tags span{padding:1px 7px;font-size:12px}
