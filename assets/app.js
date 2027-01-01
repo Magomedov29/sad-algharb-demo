@@ -189,27 +189,27 @@
     if ('revealGuard' in window) clearTimeout(window.revealGuard);
     else root.classList.add('reveal');
 
-    const ease = 'cubic-bezier(.2,.7,.1,1)';
+    const soft = 'cubic-bezier(.25,.46,.45,.94)', stretch = 'cubic-bezier(.2,.7,.1,1)';
     const SCALE = 1.07, CUT = `inset(${(50 - 50 / SCALE).toFixed(3)}%)`; // фото растёт внутри своей рамки
     function show(el, delay) {
       el.classList.add('in');
-      const play = (node, from, to, duration) => node.animate([from, to], { duration, delay, easing: ease, fill: 'backwards' });
+      const play = (node, from, to, duration, easing = soft) => node.animate([from, to], { duration, delay, easing, fill: 'backwards' });
       const kind = el.dataset.in;
-      if (kind === 'photo') return play(el, { opacity: 0, transform: `scale(${SCALE})`, clipPath: CUT }, { opacity: 1, transform: 'none', clipPath: 'inset(0%)' }, 1500);
-      if (kind !== 'word') return play(el, { opacity: 0, transform: 'translateY(36px)' }, { opacity: 1, transform: 'none' }, 1000);
+      if (kind === 'photo') return play(el, { opacity: 0, transform: `scale(${SCALE})`, clipPath: CUT }, { opacity: 1, transform: 'none', clipPath: 'inset(0%)' }, 1400);
+      if (kind !== 'word') return play(el, { opacity: 0, transform: 'translateY(30px)' }, { opacity: 1, transform: 'none' }, el.closest('.intro') ? 1200 : 1000);
       const line = el.querySelector('i');
       play(el, { opacity: 0 }, { opacity: 1 }, 700);
-      play(line, { transform: 'scaleX(0)' }, { transform: 'none' }, 1500);
-      play(line.parentElement.lastElementChild, { transform: `translateX(${line.offsetWidth}px)` }, { transform: 'none' }, 1500);
+      play(line, { transform: 'scaleX(0)' }, { transform: 'none' }, 1600, stretch);
+      play(line.parentElement.lastElementChild, { transform: `translateX(${line.offsetWidth}px)` }, { transform: 'none' }, 1600, stretch);
     }
     // Появившиеся вместе выходят друг за другом
     const watch = (options) => new IntersectionObserver((entries, self) => {
       entries.filter((e) => e.isIntersecting).forEach((e, i) => {
         self.unobserve(e.target);
-        show(e.target, Math.min(i * 90, 540));
+        show(e.target, Math.min(i * (e.target.closest('.intro') ? 250 : 150), 900));
       });
     }, options);
-    const inside = watch({ rootMargin: '0px 0px -9% 0px', threshold: 0.12 });
+    const inside = watch({ rootMargin: '0px 0px -4% 0px', threshold: 0.1 });
     const bottom = watch({ threshold: 0 }); // подвал не поднимается выше нижнего края
     items.forEach((el) => (el.closest('footer') ? bottom : inside).observe(el));
     signal.addEventListener('abort', () => { inside.disconnect(); bottom.disconnect(); });
