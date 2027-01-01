@@ -126,7 +126,7 @@ dt{color:var(--gold)}
 dd{font-size:clamp(15px,1.15vw,19px);line-height:1.55;text-wrap:balance}
 
 /* Детали */
-.details{position:relative;display:grid;grid-template-columns:1.1fr 1fr;min-height:min(100vh,860px);background:var(--cream)}
+.details{position:relative;overflow:hidden;display:grid;grid-template-columns:1.1fr 1fr;min-height:min(100vh,860px);background:var(--cream)}
 /* фото не задаёт высоту раздела, её задаёт текст */
 .details>img{position:absolute;inset-block:0;inset-inline-start:0;width:52.381%;height:100%;object-fit:cover}
 .details>div{grid-column:2;padding:clamp(56px,4.8vw,96px) var(--gap);align-self:center}
