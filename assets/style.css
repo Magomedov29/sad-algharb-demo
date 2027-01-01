@@ -1,7 +1,7 @@
-@font-face{font-family:Alyamama;src:url(fonts/alyamama-arabic.woff2) format("woff2");font-weight:300 900;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+0870-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FEFC}
-@font-face{font-family:Alyamama;src:url(fonts/alyamama-latin.woff2) format("woff2");font-weight:300 900;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212}
-@font-face{font-family:Alexandria;src:url(fonts/alexandria-arabic.woff2) format("woff2");font-weight:200 500;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+0870-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FEFC}
-@font-face{font-family:Alexandria;src:url(fonts/alexandria-latin.woff2) format("woff2");font-weight:200 500;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212}
+@font-face{font-family:Alyamama;src:url(fonts/alyamama-arabic.woff2) format("woff2");font-weight:300 900;font-display:fallback;unicode-range:U+0600-06FF,U+0750-077F,U+0870-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FEFC}
+@font-face{font-family:Alyamama;src:url(fonts/alyamama-latin.woff2) format("woff2");font-weight:300 900;font-display:fallback;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212}
+@font-face{font-family:Alexandria;src:url(fonts/alexandria-arabic.woff2) format("woff2");font-weight:200 500;font-display:fallback;unicode-range:U+0600-06FF,U+0750-077F,U+0870-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FEFC}
+@font-face{font-family:Alexandria;src:url(fonts/alexandria-latin.woff2) format("woff2");font-weight:200 500;font-display:fallback;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212}
 
 :root{
   color-scheme:light;
@@ -33,7 +33,8 @@ svg{display:block;fill:currentColor}
 .stage{position:relative;height:100vh;height:100svh;min-height:560px;overflow:hidden;background:#5f7788}
 .stage picture,.poster,.film{position:absolute;inset:0;width:100%;height:100%}
 .poster{object-fit:cover;object-position:6% 70%}
-.film{opacity:0}
+.film{opacity:0;object-fit:cover;object-position:6% 70%}
+.resume .poster,.resume .intro{visibility:hidden;transition:none}
 .stage::after{content:"";position:absolute;inset:0;z-index:0;background:linear-gradient(270deg,#1b3640d9,#1b3640b3 30%,#1b364000 56%),linear-gradient(#16303a99,#1b364000 22%)}
 .bar,.intro,.evening{z-index:1}
 .bar{position:absolute;inset:0 0 auto;display:flex;align-items:center;gap:clamp(18px,2.6vw,44px);padding:clamp(18px,2.4vw,34px) var(--gap)}
@@ -66,7 +67,7 @@ h1 span{display:block;white-space:nowrap}
 /* Выбор квартиры в 3D-доме */
 .units{background:var(--sand);display:grid;grid-template-columns:minmax(0,1fr) clamp(330px,29vw,460px);min-height:100vh;min-height:100svh}
 .house{position:relative;height:100vh;height:100svh;min-height:560px;overflow:hidden}
-.house canvas{--fade:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent);-webkit-mask:var(--fade),linear-gradient(#000 88%,transparent);-webkit-mask-composite:source-in;mask:var(--fade),linear-gradient(#000 88%,transparent);mask-composite:intersect;position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .8s;touch-action:pan-y;cursor:grab;-webkit-user-select:none;user-select:none}
+.house canvas{--fade:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent);-webkit-mask:var(--fade),linear-gradient(#000 88%,transparent);-webkit-mask-composite:source-in;mask:var(--fade),linear-gradient(#000 88%,transparent);mask-composite:intersect;position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity .8s;touch-action:pan-y;cursor:grab;-webkit-user-select:none;user-select:none}
 .house.ready canvas{opacity:1}
 .wait{position:absolute;inset:0;display:grid;place-content:center;padding:24px;text-align:center}
 .house.ready .wait{display:none}
@@ -181,7 +182,7 @@ footer ul a{opacity:.85;transition:opacity .25s,color .25s}
 }
 
 @media (max-aspect-ratio:1/1),(max-width:800px){
-  .poster{object-position:50% 30%}
+  .poster,.film{object-position:50% 30%}
   .bar nav{display:none}
   .stage::after{background:linear-gradient(#16303abf,#1b364080 30%,#1b364000 52%)}
   .intro,.evening{top:clamp(88px,12svh,150px);transform:none;width:auto;inset-inline:var(--gap)}

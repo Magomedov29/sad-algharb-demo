@@ -19,50 +19,69 @@
     const canvas = hero.querySelector('.film');
     const poster = hero.querySelector('.poster');
     const pen = canvas.getContext('2d');
-    if (calm.matches || !pen) return;
+    if (calm.matches || !pen) return root.classList.remove('film-on', 'resume');
     root.classList.add('film-on');
 
     const sets = { w: [], t: [] };
-    let set, shown = -1, now = 0, last = 0, running = false;
+    let set, shown = -1, now = 0, last = 0, seenY = scrollY, running = false;
 
     const src = (kind, i) =>
       window.FILM ? window.FILM[kind][i] : `${canvas.dataset.frames}/${kind}/${String(i).padStart(2, '0')}.webp`;
 
-    // Сначала редкие кадры, затем промежуточные: прокрутка работает сразу
-    const order = [...new Set([9, 3, 1].flatMap((step) =>
-      Array.from({ length: FRAMES }, (_, i) => i).filter((i) => i % step === 0 || i === FRAMES - 1)))];
+    const progress = () => clamp(scrollY / (hero.offsetHeight - stage.offsetHeight), 0, 1);
+    // Последние 8% прокрутки держат готовый дом на экране
+    const frameAt = (part) => clamp(part / 0.92, 0, 1) * (FRAMES - 1);
+
+    // Первыми грузим кадры от того, что на экране, до того, куда листают
+    function nextFrame(frames) {
+      const a = frameAt(now), b = frameAt(progress());
+      let best = -1, least = Infinity;
+      for (let i = 0; i < FRAMES; i++) {
+        if (frames.asked.has(i)) continue;
+        const onWay = i > Math.min(a, b) - 1 && i < Math.max(a, b) + 1;
+        const cost = Math.abs(i - a) + (onWay ? 0 : FRAMES);
+        if (cost < least) { least = cost; best = i; }
+      }
+      return best;
+    }
 
     async function load(kind) {
       const frames = sets[kind];
-      if (frames.started) return;
-      frames.started = true;
-      const queue = [...order];
+      if (frames.asked) return;
+      frames.asked = new Set();
       const worker = async () => {
-        while (queue.length && !signal.aborted) {
-          const i = queue.shift();
+        for (let i; !signal.aborted && (i = nextFrame(frames)) >= 0;) {
+          frames.asked.add(i);
           const img = new Image();
           img.src = src(kind, i);
           try {
             await img.decode();
             // Готовые растры не распаковываются заново во время прокрутки
             frames[i] = self.createImageBitmap && !(navigator.deviceMemory <= 3) ? await createImageBitmap(img) : img;
-          } catch { continue; }
-          shown = -1;
+          } catch { frames[i] = null; } // без этого кадра закат просто идёт дальше
           wake();
         }
       };
       await Promise.all([worker(), worker(), worker(), worker()]);
     }
 
-    // Два загруженных кадра вокруг нужного места и доля второго
+    // Закат не обгоняет загрузку: если смешать далёкие кадры, дом двоится и расплывается
+    function reach(frames, from, to) {
+      const step = Math.sign(to - from);
+      let i = step > 0 ? Math.ceil(from) : Math.floor(from);
+      if (!step || !(i in frames)) return from;
+      while (i + step in frames && (to - i) * step > 0) i += step;
+      return step > 0 ? Math.min(to, i) : Math.max(to, i);
+    }
+
+    // Два соседних кадра вокруг нужного места и доля второго
     function around(frames, pos) {
       let a = Math.floor(pos), b = Math.ceil(pos);
-      while (a >= 0 && !frames[a]) a--;
-      while (b < FRAMES && !frames[b]) b++;
-      if (a < 0 && b >= FRAMES) return null;
-      if (a < 0) a = b;
-      if (b >= FRAMES) b = a;
-      return { a: frames[a], b: frames[b], mix: a === b ? 0 : (pos - a) / (b - a) };
+      if (!(a in frames && b in frames)) return null;
+      while (a > 0 && !frames[a]) a--;
+      while (b < FRAMES - 1 && !frames[b]) b++;
+      a = frames[a] ? a : b; b = frames[b] ? b : a;
+      return frames[a] ? { a: frames[a], b: frames[b], mix: a === b ? 0 : (pos - a) / (b - a) } : null;
     }
 
     // На широком экране дом стоит слева, справа остаётся небо для заголовка
@@ -87,6 +106,8 @@
       if (kind === set && cw === canvas.width && ch === canvas.height) return;
       canvas.width = cw;
       canvas.height = ch;
+      // Экран повернули посреди заката: дневной постер не показываем, ждём кадр
+      if (set && kind !== set && shown >= 1) root.classList.add('resume');
       set = kind;
       const pos = shown;
       shown = -1;
@@ -110,16 +131,22 @@
 
     function tick(time) {
       if (signal.aborted) { running = sunset = false; return; }
-      const room = hero.offsetHeight - stage.offsetHeight;
-      const goal = clamp(scrollY / room, 0, 1);
+      const goal = progress();
+      // Страницу обновили или перешли сразу далеко: закат встаёт на место без перемотки
+      if (shown < 0 || Math.abs(scrollY - seenY) > innerHeight) now = goal;
+      seenY = scrollY;
       const dt = clamp(time - last, 0, 64);
       last = time;
+      const from = now;
       now += (goal - now) * (1 - Math.exp(-dt / 150));
       if (Math.abs(goal - now) < 0.0003) now = goal;
+      const wanted = frameAt(now);
+      const pos = reach(sets[set], frameAt(from), wanted);
+      const held = pos !== wanted;
+      if (held) now = (pos / (FRAMES - 1)) * 0.92;
 
-      // Последние 8% прокрутки держат готовый дом на экране
       const t = clamp(now / 0.92, 0, 1);
-      const pos = t * (FRAMES - 1);
+      const first = shown < 0;
       if (pos !== shown) draw(pos);
       // Чёткий постер перетекает в первый кадр, затемнение уходит вместе с прокруткой
       canvas.style.opacity = shown < 0 ? 0 : clamp(pos, 0, 1);
@@ -127,8 +154,13 @@
       stage.style.setProperty('--shade', (1 - 0.65 * s * s * (3 - 2 * s)).toFixed(3));
       stage.classList.toggle('moving', t > 0.1);
       stage.classList.toggle('dusk', t > 0.8);
+      if (root.classList.contains('resume')) {
+        if (first && shown >= 1) canvas.animate([{ opacity: 0 }, { opacity: 1 }], 350).onfinish = () => root.classList.remove('resume');
+        else if (t <= 0.1 && document.readyState === 'complete') root.classList.remove('resume');
+      }
 
-      running = now !== goal;
+      // Не хватает кадра: ждём, загрузка сама разбудит
+      running = now !== goal && !held;
       sunset = running && t < 1;
       if (running) requestAnimationFrame(tick);
     }
@@ -141,6 +173,11 @@
 
     addEventListener('scroll', wake, { passive: true, signal });
     addEventListener('resize', resize, { signal });
+    addEventListener('load', wake, { signal });
+    // После обновления страницы шапка сразу знает, что закат уже шёл
+    addEventListener('pagehide', () => {
+      try { sessionStorage.resume = stage.classList.contains('moving') ? location.pathname : ''; } catch { /* хранилище закрыто */ }
+    }, { signal });
     poster.addEventListener('load', resize, { signal });
     resize();
   }
